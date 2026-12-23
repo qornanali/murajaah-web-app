@@ -8,7 +8,7 @@ import {
   MISSING_USER_CREDENTIALS_ERROR,
   qfUserApiRequestForLinkedUserAuth,
 } from "@/lib/qf/userApi";
-import { QF_OAUTH_COOKIES } from "@/lib/qf/oauth";
+import { readSession } from "@/lib/qf/sessionServer";
 import {
   checkRateLimit,
   BOOKMARK_RATE_LIMIT,
@@ -54,7 +54,7 @@ function handleProxyError(error: unknown): NextResponse {
 }
 
 export async function GET(request: NextRequest) {
-  const qfUserId = request.cookies.get(QF_OAUTH_COOKIES.userId)?.value ?? null;
+  const qfUserId = readSession(request)?.qfUserId ?? null;
   const params = new URLSearchParams(request.nextUrl.search);
   if (!params.has("mushafId")) {
     params.set("mushafId", String(DEFAULT_MUSHAF_ID));
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const qfUserId = request.cookies.get(QF_OAUTH_COOKIES.userId)?.value ?? null;
+  const qfUserId = readSession(request)?.qfUserId ?? null;
 
   const rateLimitCheck = checkRateLimit(
     `bookmark-post-${qfUserId ?? "anonymous"}`,
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const qfUserId = request.cookies.get(QF_OAUTH_COOKIES.userId)?.value ?? null;
+  const qfUserId = readSession(request)?.qfUserId ?? null;
 
   const rateLimitCheck = checkRateLimit(
     `bookmark-delete-${qfUserId ?? "anonymous"}`,

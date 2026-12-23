@@ -1,7 +1,7 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
-import { QF_OAUTH_COOKIES } from "@/lib/qf/oauth";
+import { readSession } from "@/lib/qf/sessionServer";
 import {
   qfUserApiRequestForLinkedUserAuth,
   MISSING_LINKED_USER_ERROR,
@@ -40,7 +40,7 @@ function handleProxyError(error: unknown): NextResponse {
 }
 
 export async function POST(request: NextRequest) {
-  const qfUserId = request.cookies.get(QF_OAUTH_COOKIES.userId)?.value ?? null;
+  const qfUserId = readSession(request)?.qfUserId ?? null;
 
   const rateLimitCheck = checkRateLimit(
     `bookmark-check-${qfUserId ?? "anonymous"}`,

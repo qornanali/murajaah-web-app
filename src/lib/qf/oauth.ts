@@ -71,8 +71,6 @@ export const QF_OAUTH_COOKIES = {
   state: "qf_oauth_state",
   nonce: "qf_oauth_nonce",
   codeVerifier: "qf_oauth_code_verifier",
-  userId: "qf_user_id",
-  appUserId: "qf_app_user_id",
 } as const;
 
 function normalizePath(path: string, fallback: string): string {

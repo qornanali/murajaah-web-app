@@ -55,6 +55,7 @@ Required variables:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (or legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`) |
 | `SUPABASE_SECRET_API_KEY`              | Supabase secret API key (server-side only, used to bypass RLS)       |
 | `QF_CLIENT_ID`                         | Quran Foundation OAuth2 client ID                                    |
+| `SESSION_SECRET`                       | Signs login sessions, at least 32 characters (server-side only)      |
 | `QF_CLIENT_SECRET`                     | Quran Foundation OAuth2 client secret                                |
 
 Optional variables (all server-side unless prefixed `NEXT_PUBLIC_`):

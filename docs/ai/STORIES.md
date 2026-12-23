@@ -43,10 +43,10 @@ The login cookie currently holds a raw user ID that the server trusts. Replace i
 
 **Acceptance criteria**
 
-- [ ] Every user route, including session, status, profile and bookmarks, gets the user's identity only from the verified session.
-- [ ] A forged, altered or expired cookie returns 401, or "not linked" from the session and status checks.
-- [ ] The old raw-ID cookies are no longer accepted.
-- [ ] The signing secret comes from an environment variable, is listed without a value in the example env file, and sign-in fails closed if it is missing.
+- [x] Every user route, including session, status, profile and bookmarks, gets the user's identity only from the verified session.
+- [x] A forged, altered or expired cookie returns 401, or "not linked" from the session and status checks.
+- [x] The old raw-ID cookies are no longer accepted.
+- [x] The signing secret comes from an environment variable, is listed without a value in the example env file, and sign-in fails closed if it is missing.
 
 **Human step:** add the secret to the hosting environment before deploying. All signed-in users must log in again.
 

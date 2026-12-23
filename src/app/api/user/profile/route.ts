@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { QF_OAUTH_COOKIES } from "@/lib/qf/oauth";
+import { readSession } from "@/lib/qf/sessionServer";
 import { qfUserApiRequestForLinkedUser } from "@/lib/qf/userApi";
 import { QF_USER_PROFILE_PATH } from "@/lib/config";
 
@@ -47,7 +47,7 @@ function resolveDisplayName(
 }
 
 export async function GET(request: NextRequest) {
-  const qfUserId = request.cookies.get(QF_OAUTH_COOKIES.userId)?.value ?? null;
+  const qfUserId = readSession(request)?.qfUserId ?? null;
 
   if (!qfUserId) {
     return NextResponse.json(

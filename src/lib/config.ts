@@ -9,6 +9,14 @@ export const SESSION_COOKIE_MAX_AGE = parsePositiveInt(
   60 * 60 * 24 * 30,
 );
 
+const MIN_SESSION_SECRET_LENGTH = 32;
+
+/** Key that signs login sessions, or null if it is missing or too short. */
+export function getSessionSecret(): string | null {
+  const secret = process.env.SESSION_SECRET?.trim();
+  return secret && secret.length >= MIN_SESSION_SECRET_LENGTH ? secret : null;
+}
+
 export const OAUTH_STATE_COOKIE_TTL = parsePositiveInt(
   process.env.QF_OAUTH_STATE_TTL,
   60 * 10,

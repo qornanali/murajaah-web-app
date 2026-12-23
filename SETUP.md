@@ -22,6 +22,7 @@ Minimum required values in `.env.local`:
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 SUPABASE_SECRET_API_KEY=your-supabase-secret-api-key
+SESSION_SECRET=   # generate with: openssl rand -base64 32
 QF_CLIENT_ID=your-qf-client-id
 QF_CLIENT_SECRET=your-qf-client-secret
 ```
@@ -96,5 +97,5 @@ Open http://localhost:3000.
 
 - `Supabase not configured`: check `NEXT_PUBLIC_SUPABASE_URL` and publishable/anon key.
 - Quran proxy errors (`/api/quran/*`): verify `QF_CLIENT_ID` and `QF_CLIENT_SECRET`.
-- OAuth link errors (`/api/user/oauth/*`): verify `SUPABASE_SECRET_API_KEY`, `QF_USER_OAUTH_REDIRECT_URI`, and registered redirect URI exact match.
+- OAuth link errors (`/api/user/oauth/*`): verify `SESSION_SECRET` (at least 32 characters), `SUPABASE_SECRET_API_KEY`, `QF_USER_OAUTH_REDIRECT_URI`, and registered redirect URI exact match.
 - Missing data/policy errors: re-check migration order and applied status.

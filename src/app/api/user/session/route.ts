@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { QF_OAUTH_COOKIES } from "@/lib/qf/oauth";
+import { readSession } from "@/lib/qf/sessionServer";
 
 export async function GET(request: NextRequest) {
-  const qfUserId = request.cookies.get(QF_OAUTH_COOKIES.userId)?.value ?? null;
-  const appUserId =
-    request.cookies.get(QF_OAUTH_COOKIES.appUserId)?.value ?? null;
+  const session = readSession(request);
 
   return NextResponse.json(
     {
-      linked: Boolean(qfUserId),
-      qfUserId,
-      appUserId,
+      linked: Boolean(session),
+      qfUserId: session?.qfUserId ?? null,
+      appUserId: session?.appUserId ?? null,
     },
     {
       status: 200,

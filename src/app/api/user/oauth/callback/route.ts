@@ -10,7 +10,7 @@ import {
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { migrateAllGuestDataToUser } from "@/lib/qf/guestMigration";
 import { getGuestUserId } from "@/lib/guest";
-import { SESSION_COOKIE_MAX_AGE } from "@/lib/config";
+import { setSessionCookie } from "@/lib/qf/sessionServer";
 
 type OAuthErrorReason =
   | "missing_params"
@@ -219,20 +219,9 @@ export async function GET(request: NextRequest) {
     const response = redirectWithStatus(request, "linked");
     clearOAuthCookies(response);
 
-    response.cookies.set(QF_OAUTH_COOKIES.userId, identity.qfUserId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_COOKIE_MAX_AGE,
-    });
-
-    response.cookies.set(QF_OAUTH_COOKIES.appUserId, appUser.id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_COOKIE_MAX_AGE,
+    setSessionCookie(response, {
+      qfUserId: identity.qfUserId,
+      appUserId: appUser.id,
     });
 
     return response;

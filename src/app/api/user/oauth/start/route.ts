@@ -6,10 +6,12 @@ import {
   generateRandomToken,
   getQfOAuthConfig,
 } from "@/lib/qf/oauth";
+import { assertSessionConfigured } from "@/lib/qf/sessionServer";
 import { OAUTH_STATE_COOKIE_TTL } from "@/lib/config";
 
 export async function GET(request: NextRequest) {
   try {
+    assertSessionConfigured();
     const config = getQfOAuthConfig(request.nextUrl.origin);
     const { codeVerifier, codeChallenge } = generatePkcePair();
     const state = generateRandomToken(24);
