@@ -238,6 +238,8 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
   const feedbackTimerRef = useRef<number | null>(null);
   const postRatingRevealFinalizingRef = useRef(false);
   const sessionInitializedRef = useRef(false);
+  const loadRequestIdRef = useRef(0);
+  const requestedVerseKeyRef = useRef<string | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -438,31 +440,38 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
   }, []);
 
   const loadAyahByKey = async (verseKey: string) => {
+    const requestId = ++loadRequestIdRef.current;
+    const isStale = () => requestId !== loadRequestIdRef.current;
+    requestedVerseKeyRef.current = verseKey;
+
     setAyahLoading(true);
     setAyahError(null);
     setIsBookmarked(false);
     setBookmarkError(null);
     try {
       const data = await fetchAyahByKey(verseKey);
+      if (isStale()) return;
       setAyah(data);
+      // Rating and undo both read this progress, so wait for it.
       if (activeUserId) {
-        void loadAyahProgress(activeUserId, data.surahNumber, data.ayahNumber);
-      }
-
-      if (user?.id || qfSession?.linked) {
-        const bookmarkStatus = await checkBookmarkStatus(verseKey);
-        if (
-          qfSession?.linked &&
-          bookmarkStatus.ok &&
-          bookmarkStatus.bookmarks
-        ) {
-          setIsBookmarked(bookmarkStatus.bookmarks[verseKey] ?? false);
-        }
+        await loadAyahProgress(activeUserId, data.surahNumber, data.ayahNumber);
       }
     } catch (err) {
-      setAyahError(toUserError("QURAN-AYAH-001", err));
+      if (!isStale()) setAyahError(toUserError("QURAN-AYAH-001", err));
+      return;
     } finally {
-      setAyahLoading(false);
+      if (!isStale()) setAyahLoading(false);
+    }
+
+    // Runs after loading ends so a slow or failed check never blocks rating.
+    if (!qfSession?.linked || isStale()) return;
+    try {
+      const status = await checkBookmarkStatus(verseKey);
+      if (!isStale() && status.ok && status.bookmarks) {
+        setIsBookmarked(status.bookmarks[verseKey] ?? false);
+      }
+    } catch {
+      // The bookmark indicator is optional; practice continues without it.
     }
   };
 
@@ -541,6 +550,8 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
 
       const nextIndex = queueIndex + 1;
       if (nextIndex < sessionQueue.length) {
+        // Block rating now; the load itself only starts in a later effect.
+        setAyahLoading(true);
         setQueueIndex(nextIndex);
         return;
       }
@@ -568,7 +579,7 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
   );
 
   const handleRate = (rating: SM2Rating) => {
-    if (!ayah || isSaving || postRatingReveal) return;
+    if (!ayah || isRatingDisabled) return;
 
     if (undoTimerRef.current !== null) {
       clearTimeout(undoTimerRef.current);
@@ -684,11 +695,18 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
       [snapshot.rating]: Math.max(0, prev[snapshot.rating] - 1),
     }));
     restoreSessionRelearnQueue(snapshot.prevRelearnQueue);
+    setAyahLoading(true);
     setQueueIndex(snapshot.prevQueueIndex);
-    await restoreAyahProgress(snapshot.prevProgress, snapshot.currentRow);
-    void loadAyahByKey(
-      toVerseKey(snapshot.ratedAyah.surahNumber, snapshot.ratedAyah.ayahNumber),
-    );
+    try {
+      await restoreAyahProgress(snapshot.prevProgress, snapshot.currentRow);
+    } finally {
+      void loadAyahByKey(
+        toVerseKey(
+          snapshot.ratedAyah.surahNumber,
+          snapshot.ratedAyah.ayahNumber,
+        ),
+      );
+    }
   };
 
   const handleBookmarkCurrentAyah = async () => {
@@ -739,7 +757,12 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
 
   const isAutoRevealActive = Boolean(postRatingReveal);
   const isRatingDisabled =
-    isSaving || isAutoRevealActive || !ayah || isComplete;
+    isSaving ||
+    isAutoRevealActive ||
+    !ayah ||
+    ayahLoading ||
+    Boolean(ayahError) ||
+    isComplete;
 
   if (!isAuthInitialized) {
     return (
@@ -836,8 +859,8 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
             message={ayahError}
             locale={locale}
             onRetry={() => {
-              if (sessionQueue[queueIndex])
-                void loadAyahByKey(sessionQueue[queueIndex]);
+              if (requestedVerseKeyRef.current)
+                void loadAyahByKey(requestedVerseKeyRef.current);
             }}
           />
         ) : ayah ? (
