@@ -64,9 +64,9 @@ Queued ratings currently go to whoever is signed in. Send only the active user's
 
 **Acceptance criteria**
 
-- [ ] If A rates offline and signs out, and B signs in, nothing from A reaches B's account.
-- [ ] A's items stay queued and sync when A signs in again.
-- [ ] The server rejects a rating whose user differs from the session user.
+- [x] If A rates offline and signs out, and B signs in, nothing from A reaches B's account.
+- [x] A's items stay queued and sync when A signs in again.
+- [x] The server rejects a rating whose user differs from the session user.
 
 **Blocked by:** None - can start immediately
 

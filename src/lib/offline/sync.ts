@@ -1,7 +1,10 @@
 import { murajaahDB, type AyahProgressRow } from "./db";
 import { isGuestUserId } from "@/lib/guest";
 
-let activeSync: Promise<void> | null = null;
+const activeSyncs = new Map<string, Promise<void>>();
+
+/** The browser is signed in as someone other than the rating's owner. */
+class UserMismatchError extends Error {}
 
 function validateAyahProgressRecord(record: AyahProgressRow) {
   if (isGuestUserId(record.userId)) {
@@ -62,6 +65,10 @@ async function pushAyahProgress(record: AyahProgressRow) {
     body: JSON.stringify(record),
   });
 
+  if (response.status === 409) {
+    throw new UserMismatchError("Rating belongs to another user");
+  }
+
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     const message =
@@ -110,12 +117,17 @@ export async function enqueueAyahProgressSync(record: AyahProgressRow) {
   });
 }
 
-export async function processSyncQueue() {
-  if (activeSync) {
-    return activeSync;
+/**
+ * Sends the given user's queued ratings. Items queued by other users of this
+ * browser are left alone until their owner signs in again.
+ */
+export async function processSyncQueue(userId: string) {
+  const running = activeSyncs.get(userId);
+  if (running) {
+    return running;
   }
 
-  activeSync = (async () => {
+  const sync = (async () => {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       return;
     }
@@ -123,6 +135,7 @@ export async function processSyncQueue() {
     const pendingItems = await murajaahDB.syncQueue
       .where("status")
       .equals("pending")
+      .and((item) => item.payload.userId === userId)
       .sortBy("createdAt");
 
     for (const item of pendingItems) {
@@ -139,6 +152,16 @@ export async function processSyncQueue() {
         await pushAyahProgress(item.payload);
         await murajaahDB.syncQueue.delete(item.localId);
       } catch (error) {
+        if (error instanceof UserMismatchError) {
+          // The account changed mid-sync. Not the item's fault, so keep it
+          // pending without using a retry; the rest would fail the same way.
+          await murajaahDB.syncQueue.update(item.localId, {
+            status: "pending",
+            updatedAt: new Date().toISOString(),
+          });
+          break;
+        }
+
         const message =
           error instanceof Error ? error.message : "Unknown sync error";
         await murajaahDB.syncQueue.update(item.localId, {
@@ -153,6 +176,7 @@ export async function processSyncQueue() {
     const failedItems = await murajaahDB.syncQueue
       .where("status")
       .equals("failed")
+      .and((item) => item.payload.userId === userId)
       .toArray();
 
     for (const item of failedItems) {
@@ -171,26 +195,27 @@ export async function processSyncQueue() {
     }
   })();
 
+  activeSyncs.set(userId, sync);
   try {
-    await activeSync;
+    await sync;
   } finally {
-    activeSync = null;
+    activeSyncs.delete(userId);
   }
 }
 
-export function startBackgroundSync() {
+export function startBackgroundSync(userId: string) {
   if (typeof window === "undefined") {
     return () => undefined;
   }
 
   const onOnline = () => {
-    void processSyncQueue();
+    void processSyncQueue(userId);
   };
 
   window.addEventListener("online", onOnline);
 
   if (navigator.onLine) {
-    void processSyncQueue();
+    void processSyncQueue(userId);
   }
 
   return () => {

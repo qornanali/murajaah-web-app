@@ -496,7 +496,7 @@ export default function Home() {
     if (activeUserId) {
       void loadDueQueue(activeUserId);
 
-      const stopSync = startBackgroundSync();
+      const stopSync = startBackgroundSync(activeUserId);
       return () => {
         stopSync();
       };

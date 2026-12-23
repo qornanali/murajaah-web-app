@@ -178,6 +178,12 @@ export async function POST(request: NextRequest) {
       return toValidationError(message);
     }
 
+    // A rating queued by another user of the same browser must not be saved
+    // to this account.
+    if (validated.userId !== appUserId) {
+      return NextResponse.json({ error: "USER_MISMATCH" }, { status: 409 });
+    }
+
     const supabase = getSupabaseAdminClient();
 
     const { data: existingRow } = await supabase

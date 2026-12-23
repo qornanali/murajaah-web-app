@@ -54,17 +54,18 @@ reviewStore.rateAyah()
   ├─ 2. calculateSM2() → new ease factor, interval, repetitions, nextReviewDate
   ├─ 3. murajaahDB.ayahProgress.put(row)        ← instant local write
   ├─ 4. enqueueAyahProgressSync(row)            ← add to IndexedDB syncQueue
-  └─ 5. if (navigator.onLine) processSyncQueue()
+  └─ 5. if (navigator.onLine) processSyncQueue(userId)
 
-processSyncQueue()
-  ├─ Guard: skip if already running (mutex via activeSync)
+processSyncQueue(userId)
+  ├─ Guard: skip if already running for this user (activeSyncs)
   ├─ Guard: skip if offline
-  ├─ For each "pending" item (sorted by createdAt):
+  ├─ For each "pending" item owned by userId (sorted by createdAt):
   │    ├─ Mark as "syncing"
   │    ├─ POST /api/user/ayah-progress  →  Supabase upsert
   │    ├─ Success: delete item from syncQueue
+  │    ├─ 409 (signed in as someone else): keep "pending", stop this pass
   │    └─ Failure: mark "failed", increment retryCount, save errorMessage
-  └─ For each "failed" item:
+  └─ For each "failed" item owned by userId:
        └─ if retryCount < 3: reset to "pending" for next cycle
           if retryCount >= 3: leave as permanently "failed"
 ```
@@ -72,6 +73,8 @@ processSyncQueue()
 Background sync also triggers `processSyncQueue()` on:
 - App load (if online)
 - `window` `online` event (device reconnects to network)
+
+Items queued by another user of the same browser stay queued until that user signs in again. The server also rejects any rating whose `userId` differs from the session user.
 
 ### Conflict Resolution
 

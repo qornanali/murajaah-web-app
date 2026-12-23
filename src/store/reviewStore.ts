@@ -371,7 +371,7 @@ export const useReviewStore = create<ReviewState>((set) => ({
         await enqueueAyahProgressSync(row);
 
         if (typeof navigator !== "undefined" && navigator.onLine) {
-          await processSyncQueue();
+          await processSyncQueue(userId);
         }
       }
 
