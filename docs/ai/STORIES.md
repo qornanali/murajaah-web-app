@@ -89,14 +89,14 @@ Proposed rules:
 
 **Acceptance criteria**
 
-- [ ] Easy raises ease, Good keeps it, and Hard and Again lower it, never below 1.3.
-- [ ] For an established ayah, the intervals are ordered Again < Hard < Good < Easy.
-- [ ] A 60-day ayah rated Hard does not drop to 1 day.
-- [ ] A retry in the same session does not lengthen the interval a second time.
-- [ ] The dates previewed on the buttons match what is saved.
-- [ ] Existing ease values and due dates are unchanged until the next rating.
+- [x] Easy raises ease, Good keeps it, and Hard and Again lower it, never below 1.3.
+- [x] For an established ayah, the intervals are ordered Again < Hard < Good < Easy.
+- [x] A 60-day ayah rated Hard does not drop to 1 day.
+- [x] A retry in the same session does not lengthen the interval a second time.
+- [x] The dates previewed on the buttons match what is saved.
+- [x] Existing ease values and due dates are unchanged until the next rating.
 
-**Human step:** confirm the 1.2 and 1.3 multipliers. They are starting values, not measured ones.
+**Decided 2026-12-23:** multipliers 1.2 and 1.3, with no hifz-specific maximum interval. They are starting values, not measured ones.
 
 **Blocked by:** None - can start immediately
 

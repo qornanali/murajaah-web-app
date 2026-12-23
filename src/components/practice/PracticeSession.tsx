@@ -273,6 +273,12 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
   const baseEaseFactor = latestProgress?.easeFactor ?? 2.5;
   const baseInterval = latestProgress?.interval ?? 0;
   const baseRepetitions = latestProgress?.repetitions ?? 0;
+  const isRetry =
+    ayah !== null &&
+    sessionRelearnQueue.some(
+      (item) =>
+        item.verseKey === toVerseKey(ayah.surahNumber, ayah.ayahNumber),
+    );
 
   const previewCopy = useMemo(
     () =>
@@ -296,6 +302,7 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
           baseEaseFactor,
           baseInterval,
           baseRepetitions,
+          isRetry,
         );
         const nextReviewText =
           result.interval <= 1
@@ -303,7 +310,7 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
             : previewCopy.inDays(result.interval);
         return { ...btn, nextReviewText };
       }),
-    [baseEaseFactor, baseInterval, baseRepetitions, previewCopy],
+    [baseEaseFactor, baseInterval, baseRepetitions, isRetry, previewCopy],
   );
 
   useEffect(() => {
@@ -496,6 +503,7 @@ export default function PracticeSession({ kind, id }: PracticeSessionProps) {
         surahNumber: ratedAyah.surahNumber,
         ayahNumber: ratedAyah.ayahNumber,
         rating,
+        isRetry: isInRelearning,
       });
 
       setRatingCounts((prev) => ({ ...prev, [rating]: prev[rating] + 1 }));

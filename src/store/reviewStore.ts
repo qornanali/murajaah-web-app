@@ -11,6 +11,8 @@ interface RateAyahInput {
   surahNumber: number;
   ayahNumber: number;
   rating: SM2Rating;
+  /** True when the ayah was already rated earlier in this session. */
+  isRetry?: boolean;
 }
 
 interface SessionRelearnInput {
@@ -326,7 +328,13 @@ export const useReviewStore = create<ReviewState>((set) => ({
     return existing ?? null;
   },
 
-  rateAyah: async ({ userId, surahNumber, ayahNumber, rating }) => {
+  rateAyah: async ({
+    userId,
+    surahNumber,
+    ayahNumber,
+    rating,
+    isRetry = false,
+  }) => {
     set({ isSaving: true, error: null });
 
     try {
@@ -342,6 +350,7 @@ export const useReviewStore = create<ReviewState>((set) => ({
         existing?.easeFactor ?? 2.5,
         existing?.interval ?? 0,
         existing?.repetitions ?? 0,
+        isRetry,
       );
 
       const nowIso = new Date().toISOString();

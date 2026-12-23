@@ -255,4 +255,32 @@ describe("PracticeSession rating guard", () => {
       useReviewStore.setState({ loadAyahProgress: original });
     }
   });
+
+  it("previews the saved schedule and does not extend it on a retry", async () => {
+    await seedDue(getGuestUserId(), 2);
+    render(<PracticeSession kind="all" id="due" />);
+    await waitForAyah(1);
+    fireEvent.click(
+      screen.getByRole("button", { name: /What do these mean/ }),
+    );
+    // Each date shows twice: in the guide and under its button.
+    expect(screen.getAllByText(/in 12 days/)).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Hard/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip ahead" }));
+    await settle();
+    await waitForAyah(1);
+    const afterHard = await murajaahDB.ayahProgress.get("row-1");
+    expect(afterHard).toMatchObject({ interval: 12, easeFactor: 2.36 });
+    // Hard, Good and Easy all keep the date set by the first rating.
+    expect(screen.getAllByText(/in 12 days/)).toHaveLength(6);
+
+    fireEvent.click(goodButton());
+    await waitForAyah(2);
+    expect(await murajaahDB.ayahProgress.get("row-1")).toMatchObject({
+      interval: 12,
+      easeFactor: 2.36,
+      repetitions: 3,
+    });
+  });
 });
