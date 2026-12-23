@@ -2,6 +2,7 @@ import { murajaahDB, type AyahProgressRow } from "./db";
 import { isGuestUserId } from "@/lib/guest";
 
 const activeSyncs = new Map<string, Promise<void>>();
+const rerunRequested = new Set<string>();
 
 /** The browser is signed in as someone other than the rating's owner. */
 class UserMismatchError extends Error {}
@@ -92,11 +93,31 @@ export async function hydrateFromServer(userId: string): Promise<void> {
 
   const rows: AyahProgressRow[] = await response.json();
 
-  if (rows.length === 0) {
-    return;
-  }
+  await murajaahDB.transaction("rw", murajaahDB.ayahProgress, async () => {
+    for (const row of rows) {
+      const current = await murajaahDB.ayahProgress
+        .where("[userId+surahNumber+ayahNumber]")
+        .equals([userId, row.surahNumber, row.ayahNumber])
+        .first();
 
-  await murajaahDB.ayahProgress.bulkPut(rows);
+      if (current && !isNewerProgress(row, current)) {
+        continue;
+      }
+      // Devices give the same ayah different IDs, so replace rather than add.
+      if (current) {
+        await murajaahDB.ayahProgress.delete(current.id);
+      }
+      await murajaahDB.ayahProgress.put(row);
+    }
+  });
+}
+
+/** Compares as times: the server and browser format timestamps differently. */
+export function isNewerProgress(
+  candidate: AyahProgressRow,
+  current: AyahProgressRow,
+): boolean {
+  return Date.parse(candidate.updatedAt) > Date.parse(current.updatedAt);
 }
 
 export async function enqueueAyahProgressSync(record: AyahProgressRow) {
@@ -124,75 +145,16 @@ export async function enqueueAyahProgressSync(record: AyahProgressRow) {
 export async function processSyncQueue(userId: string) {
   const running = activeSyncs.get(userId);
   if (running) {
+    // Pick up ratings queued since the current pass started.
+    rerunRequested.add(userId);
     return running;
   }
 
   const sync = (async () => {
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      return;
-    }
-
-    const pendingItems = await murajaahDB.syncQueue
-      .where("status")
-      .equals("pending")
-      .and((item) => item.payload.userId === userId)
-      .sortBy("createdAt");
-
-    for (const item of pendingItems) {
-      if (!item.localId) {
-        continue;
-      }
-
-      await murajaahDB.syncQueue.update(item.localId, {
-        status: "syncing",
-        updatedAt: new Date().toISOString(),
-      });
-
-      try {
-        await pushAyahProgress(item.payload);
-        await murajaahDB.syncQueue.delete(item.localId);
-      } catch (error) {
-        if (error instanceof UserMismatchError) {
-          // The account changed mid-sync. Not the item's fault, so keep it
-          // pending without using a retry; the rest would fail the same way.
-          await murajaahDB.syncQueue.update(item.localId, {
-            status: "pending",
-            updatedAt: new Date().toISOString(),
-          });
-          break;
-        }
-
-        const message =
-          error instanceof Error ? error.message : "Unknown sync error";
-        await murajaahDB.syncQueue.update(item.localId, {
-          status: "failed",
-          retryCount: item.retryCount + 1,
-          errorMessage: message,
-          updatedAt: new Date().toISOString(),
-        });
-      }
-    }
-
-    const failedItems = await murajaahDB.syncQueue
-      .where("status")
-      .equals("failed")
-      .and((item) => item.payload.userId === userId)
-      .toArray();
-
-    for (const item of failedItems) {
-      if (!item.localId) {
-        continue;
-      }
-
-      if (item.retryCount >= 3) {
-        continue;
-      }
-
-      await murajaahDB.syncQueue.update(item.localId, {
-        status: "pending",
-        updatedAt: new Date().toISOString(),
-      });
-    }
+    do {
+      rerunRequested.delete(userId);
+      await runSyncPass(userId);
+    } while (rerunRequested.has(userId));
   })();
 
   activeSyncs.set(userId, sync);
@@ -200,6 +162,74 @@ export async function processSyncQueue(userId: string) {
     await sync;
   } finally {
     activeSyncs.delete(userId);
+  }
+}
+
+async function runSyncPass(userId: string) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return;
+  }
+
+  const pendingItems = await murajaahDB.syncQueue
+    .where("status")
+    .equals("pending")
+    .and((item) => item.payload.userId === userId)
+    .sortBy("createdAt");
+
+  for (const item of pendingItems) {
+    if (!item.localId) {
+      continue;
+    }
+
+    await murajaahDB.syncQueue.update(item.localId, {
+      status: "syncing",
+      updatedAt: new Date().toISOString(),
+    });
+
+    try {
+      await pushAyahProgress(item.payload);
+      await murajaahDB.syncQueue.delete(item.localId);
+    } catch (error) {
+      if (error instanceof UserMismatchError) {
+        // The account changed mid-sync. Not the item's fault, so keep it
+        // pending without using a retry; the rest would fail the same way.
+        await murajaahDB.syncQueue.update(item.localId, {
+          status: "pending",
+          updatedAt: new Date().toISOString(),
+        });
+        break;
+      }
+
+      const message =
+        error instanceof Error ? error.message : "Unknown sync error";
+      await murajaahDB.syncQueue.update(item.localId, {
+        status: "failed",
+        retryCount: item.retryCount + 1,
+        errorMessage: message,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  const failedItems = await murajaahDB.syncQueue
+    .where("status")
+    .equals("failed")
+    .and((item) => item.payload.userId === userId)
+    .toArray();
+
+  for (const item of failedItems) {
+    if (!item.localId) {
+      continue;
+    }
+
+    if (item.retryCount >= 3) {
+      continue;
+    }
+
+    await murajaahDB.syncQueue.update(item.localId, {
+      status: "pending",
+      updatedAt: new Date().toISOString(),
+    });
   }
 }
 

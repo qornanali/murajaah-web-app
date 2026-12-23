@@ -6,6 +6,7 @@ import {
   processSyncQueue,
   startBackgroundSync,
 } from "@/lib/offline/sync";
+import { useReviewStore } from "@/store/reviewStore";
 
 const USER_A = "00000000-0000-4000-8000-00000000000a";
 const USER_B = "00000000-0000-4000-8000-00000000000b";
@@ -118,5 +119,36 @@ describe("sync queue ownership", () => {
       { id: `${USER_A}-1`, status: "pending", retryCount: 0 },
       { id: `${USER_A}-2`, status: "pending", retryCount: 0 },
     ]);
+  });
+
+  it("also sends ratings queued while a sync is running", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetchMock.mockImplementationOnce(async () => {
+      await gate;
+      return new Response("{}", { status: 200 });
+    });
+    await enqueueAyahProgressSync(makeRow(USER_A, 1));
+    const first = processSyncQueue(USER_A);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    await enqueueAyahProgressSync(makeRow(USER_A, 2));
+    const second = processSyncQueue(USER_A);
+    release();
+    await Promise.all([first, second]);
+
+    expect(pushedIds()).toEqual([`${USER_A}-1`, `${USER_A}-2`]);
+    expect(await queued()).toEqual([]);
+  });
+
+  it("saves a rating without waiting for the network", async () => {
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    const userId = "00000000-0000-4000-8000-00000000000c";
+    await useReviewStore
+      .getState()
+      .rateAyah({ userId, surahNumber: 112, ayahNumber: 1, rating: 3 });
+    expect(useReviewStore.getState().isSaving).toBe(false);
   });
 });

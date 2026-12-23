@@ -54,10 +54,10 @@ reviewStore.rateAyah()
   ├─ 2. calculateSM2() → new ease factor, interval, repetitions, nextReviewDate
   ├─ 3. murajaahDB.ayahProgress.put(row)        ← instant local write
   ├─ 4. enqueueAyahProgressSync(row)            ← add to IndexedDB syncQueue
-  └─ 5. if (navigator.onLine) processSyncQueue(userId)
+  └─ 5. if (navigator.onLine) processSyncQueue(userId)   ← not awaited; rating never waits for the network
 
 processSyncQueue(userId)
-  ├─ Guard: skip if already running for this user (activeSyncs)
+  ├─ Guard: if already running for this user, request another pass afterwards
   ├─ Guard: skip if offline
   ├─ For each "pending" item owned by userId (sorted by createdAt):
   │    ├─ Mark as "syncing"
@@ -101,7 +101,7 @@ reviewStore.loadDueQueue(userId)
   ├─ if count === 0 (new device / cleared storage):
   │    └─ hydrateFromServer(userId)
   │         ├─ GET /api/user/ayah-progress  →  all Supabase rows for user
-  │         └─ murajaahDB.ayahProgress.bulkPut(rows)  ← populate IndexedDB
+  │         └─ Merge into IndexedDB, newest updatedAt per ayah wins
   │
   └─ 2. Query IndexedDB for rows where nextReviewDate ≤ now AND userId matches
        └─ Sort ascending by nextReviewDate
@@ -109,6 +109,25 @@ reviewStore.loadDueQueue(userId)
 ```
 
 > **Guest users** skip both hydration and sync — their progress is local-only.
+
+---
+
+## Guest Import — Guest Mode → Account
+
+Guest data exists only in the browser: progress in IndexedDB, tracks and package status in `localStorage`. When a signed-in user opens Home and guest data exists, `GuestImportPrompt` asks whether to add it.
+
+```
+importGuestData(guestUserId, userId)
+  ├─ 1. Confirm the session still belongs to userId
+  ├─ 2. hydrateFromServer(userId)
+  ├─ 3. Add surah tracks and package enrollments through the API (safe to repeat)
+  └─ 4. One IndexedDB transaction:
+       ├─ Copy each guest row to the account if newer (or absent) and queue it
+       └─ Delete the guest rows
+```
+
+- A failure at any step leaves guest data in place, and the import can be run again.
+- "Keep separate" is remembered per account until the guest data changes. Closing the prompt with Escape is not remembered.
 
 ---
 

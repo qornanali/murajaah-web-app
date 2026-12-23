@@ -8,8 +8,6 @@ import {
   resolveQfIdentity,
 } from "@/lib/qf/oauth";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
-import { migrateAllGuestDataToUser } from "@/lib/qf/guestMigration";
-import { getGuestUserId } from "@/lib/guest";
 import { setSessionCookie } from "@/lib/qf/sessionServer";
 
 type OAuthErrorReason =
@@ -177,14 +175,6 @@ export async function GET(request: NextRequest) {
       return response;
     }
 
-    const { data: existingAppUser } = await supabase
-      .from("app_users")
-      .select("id")
-      .eq("qf_user_id", identity.qfUserId)
-      .single();
-
-    const isNewUser = !existingAppUser;
-
     const { data: appUser, error: appUserError } = await supabase
       .from("app_users")
       .upsert(
@@ -207,13 +197,6 @@ export async function GET(request: NextRequest) {
       );
       clearOAuthCookies(response);
       return response;
-    }
-
-    if (isNewUser) {
-      const guestUserId = getGuestUserId();
-      if (guestUserId) {
-        await migrateAllGuestDataToUser(guestUserId, appUser.id);
-      }
     }
 
     const response = redirectWithStatus(request, "linked");

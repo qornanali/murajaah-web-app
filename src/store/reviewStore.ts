@@ -371,7 +371,8 @@ export const useReviewStore = create<ReviewState>((set) => ({
         await enqueueAyahProgressSync(row);
 
         if (typeof navigator !== "undefined" && navigator.onLine) {
-          await processSyncQueue(userId);
+          // The rating is saved and queued, so don't hold it up for the network.
+          void processSyncQueue(userId);
         }
       }
 

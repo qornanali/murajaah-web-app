@@ -126,11 +126,11 @@ Migration currently looks for guest data on the server, but it exists only in th
 
 **Acceptance criteria**
 
-- [ ] After sign-in, a user with guest data is asked whether to add it to the account, which protects shared devices.
-- [ ] Accepting moves progress, surah tracks and package enrollments, then syncs them.
-- [ ] If the account already has progress for an ayah, the newest record wins and no duplicates appear.
-- [ ] Declining, or a failure partway through, leaves the guest data intact.
-- [ ] Repeating the migration does not change the result.
+- [x] After sign-in, a user with guest data is asked whether to add it to the account, which protects shared devices.
+- [x] Accepting moves progress, surah tracks and package enrollments, then syncs them.
+- [x] If the account already has progress for an ayah, the newest record wins and no duplicates appear.
+- [x] Declining, or a failure partway through, leaves the guest data intact.
+- [x] Repeating the migration does not change the result.
 
 **Blocked by:** Story 2
 
@@ -163,7 +163,7 @@ Items stop syncing for good after three failures, or if the tab closes mid-sync.
 - [ ] Network, server and expired-session errors retry with increasing delays and no permanent limit.
 - [ ] Items interrupted mid-sync, or already stuck from earlier failures, are picked up at the next app start.
 - [ ] Reconnecting triggers a sync from any screen.
-- [ ] Saving a rating does not wait for the network.
+- [x] Saving a rating does not wait for the network. (done in Story 5)
 - [ ] The user can see when ratings are waiting to sync.
 
 **Blocked by:** Story 2

@@ -6,10 +6,15 @@ import { useRouter } from "next/navigation";
 import OnboardingModal from "@/components/ui/OnboardingModal";
 import { ActiveTracksSection } from "@/components/home/ActiveTracksSection";
 import { DueReviewCard } from "@/components/home/DueReviewCard";
+import { GuestImportPrompt } from "@/components/home/GuestImportPrompt";
 import { HeaderBar } from "@/components/home/HeaderBar";
 import { SourceSheet } from "@/components/home/SourceSheet";
 import { toUserError } from "@/lib/errorHandling";
-import { getGuestUserId } from "@/lib/guest";
+import {
+  GUEST_PACKAGE_STATUS_PREFIX,
+  GUEST_SURAH_TRACKS_PREFIX,
+  getGuestUserId,
+} from "@/lib/guest";
 import { t } from "@/lib/i18n";
 import { calculateStreakFromIsoDates } from "@/lib/streak";
 import {
@@ -52,8 +57,6 @@ import { useUIStore } from "@/store/uiStore";
 
 const TOTAL_SURAHS = 114;
 const PACKAGE_PAGE_SIZE = 6;
-const GUEST_PACKAGE_STATUS_PREFIX = "murajaah.guest.packageStatus";
-const GUEST_SURAH_TRACKS_PREFIX = "murajaah.guest.surahTracks";
 
 const surahOptions = Array.from({ length: TOTAL_SURAHS }, (_, index) => {
   const surahNumber = index + 1;
@@ -134,6 +137,8 @@ export default function Home() {
   const [isProgressLoading, setIsProgressLoading] = useState(true);
   const [isSurahTracksLoading, setIsSurahTracksLoading] = useState(true);
   const [isEnrollmentsLoading, setIsEnrollmentsLoading] = useState(true);
+  // Bumped after a guest import so everything below reloads.
+  const [importCount, setImportCount] = useState(0);
 
   const authenticatedUserId = user?.id;
   const persistedUserId = authenticatedUserId ?? qfSession.appUserId;
@@ -327,6 +332,9 @@ export default function Home() {
             } catch {
               setActiveSurahTrackNumbers([]);
             }
+          } else {
+            // Don't carry a signed-out account's tracks into guest mode.
+            setActiveSurahTrackNumbers([]);
           }
 
           return;
@@ -349,7 +357,7 @@ export default function Home() {
 
     void loadSurahTracks();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persistedUserId, guestUserId]);
+  }, [persistedUserId, guestUserId, importCount]);
 
   useEffect(() => {
     if (isInitialized && !hasSeenOnboardingModal) {
@@ -410,7 +418,7 @@ export default function Home() {
     };
 
     void loadEnrollments();
-  }, [persistedUserId, guestUserId]);
+  }, [persistedUserId, guestUserId, importCount]);
 
   useEffect(() => {
     const loadLinkedProfile = async () => {
@@ -436,7 +444,8 @@ export default function Home() {
   }, [isQfLinked, qfSession.qfUserId]);
 
   useEffect(() => {
-    if (!isGuestMode || !guestUserId) {
+    // Until the session is known, a signed-in user also looks like a guest.
+    if (isQfSessionLoading || !isGuestMode || !guestUserId) {
       return;
     }
 
@@ -445,16 +454,17 @@ export default function Home() {
       statusStorageKey,
       JSON.stringify(packageStatusById),
     );
-  }, [isGuestMode, guestUserId, packageStatusById]);
+  }, [isQfSessionLoading, isGuestMode, guestUserId, packageStatusById]);
 
   useEffect(() => {
-    if (!isGuestMode || !guestUserId) {
+    // Until the session is known, a signed-in user also looks like a guest.
+    if (isQfSessionLoading || !isGuestMode || !guestUserId) {
       return;
     }
 
     const key = `${GUEST_SURAH_TRACKS_PREFIX}.${guestUserId}`;
     window.localStorage.setItem(key, JSON.stringify(activeSurahTrackNumbers));
-  }, [isGuestMode, guestUserId, activeSurahTrackNumbers]);
+  }, [isQfSessionLoading, isGuestMode, guestUserId, activeSurahTrackNumbers]);
 
   useEffect(() => {
     const loadProgressState = async () => {
@@ -490,7 +500,7 @@ export default function Home() {
     };
 
     void loadProgressState();
-  }, [activeUserId, latestProgress?.updatedAt]);
+  }, [activeUserId, latestProgress?.updatedAt, importCount]);
 
   useEffect(() => {
     if (activeUserId) {
@@ -501,7 +511,7 @@ export default function Home() {
         stopSync();
       };
     }
-  }, [activeUserId, loadDueQueue]);
+  }, [activeUserId, loadDueQueue, importCount]);
 
   const handleSelectPackage = (packageId: string) => {
     setSelectedPackageId(packageId);
@@ -827,6 +837,18 @@ export default function Home() {
           dismissOnboardingModal();
         }}
       />
+
+      {qfSession.appUserId &&
+        persistedUserId === qfSession.appUserId &&
+        guestUserId &&
+        !isOnboardingModalOpen && (
+          <GuestImportPrompt
+            guestUserId={guestUserId}
+            userId={qfSession.appUserId}
+            locale={locale}
+            onImported={() => setImportCount((count) => count + 1)}
+          />
+        )}
 
       <ConfirmDialog
         isOpen={confirmReset !== null}

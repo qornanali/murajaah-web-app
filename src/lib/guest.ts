@@ -1,4 +1,6 @@
 const GUEST_STORAGE_KEY = "murajaah.guestUserId";
+export const GUEST_PACKAGE_STATUS_PREFIX = "murajaah.guest.packageStatus";
+export const GUEST_SURAH_TRACKS_PREFIX = "murajaah.guest.surahTracks";
 
 let inMemoryGuestUserId: string | null = null;
 

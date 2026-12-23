@@ -13,6 +13,7 @@
     "PKG-LIST-001": "Unable to load learning packages right now.",
     "PKG-ENROLL-001": "Unable to load your package progress right now.",
     "PKG-UPDATE-001": "Unable to update package status. Please try again.",
+    "GUEST-IMPORT-001": "We couldn't add your guest progress. It's still saved on this device. Please try again.",
     "GENERIC-000": "Something went wrong. Please try again."
   },
   "id": {
@@ -29,6 +30,7 @@
     "PKG-LIST-001": "Paket pembelajaran tidak dapat dimuat saat ini.",
     "PKG-ENROLL-001": "Progres paket Anda tidak dapat dimuat saat ini.",
     "PKG-UPDATE-001": "Status paket tidak dapat diperbarui. Silakan coba lagi.",
+    "GUEST-IMPORT-001": "Progres mode tamu gagal ditambahkan. Datanya masih tersimpan di perangkat ini. Silakan coba lagi.",
     "GENERIC-000": "Terjadi kesalahan. Silakan coba lagi."
   }
 }
